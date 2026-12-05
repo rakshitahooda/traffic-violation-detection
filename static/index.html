@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic Violation Detection - Original Prototype</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <p class="eyebrow">Original prototype inspired by a public LinkedIn post</p>
+  <h1>Traffic Violation Detection</h1>
+  <p class="sub">One camera zone. Vehicle tracking, plate reading, seatbelt check, and evidence at exit.</p>
+  <p class="note">Synthetic demo. Not for enforcement. Plate and seatbelt results here are labelled synthetic fallbacks.</p>
+</header>
+
+<section class="controls" aria-label="Controls">
+  <button id="simBtn">Start simulation</button>
+  <button id="liveBtn">Live camera</button>
+  <button id="pauseBtn">Pause</button>
+  <button id="resetBtn">Reset log</button>
+  <button id="exportBtn">Export evidence JSON</button>
+  <label>Entry X <input id="entryX" type="range" min="60" max="420" value="180"></label>
+  <label>Exit X <input id="exitX" type="range" min="560" max="1140" value="980"></label>
+  <label>Plate threshold <input id="plateTh" type="range" min="50" max="99" value="80"></label>
+</section>
+
+<main>
+  <div class="stage">
+    <canvas id="scene" width="1280" height="720"></canvas>
+    <video id="cam" autoplay muted playsinline hidden></video>
+    <canvas id="camOverlay" width="1280" height="720" hidden></canvas>
+    <p id="camMsg" class="camMsg" hidden></p>
+  </div>
+
+  <aside>
+    <h2>Evidence log</h2>
+    <table>
+      <thead><tr><th>Track</th><th>Plate</th><th>Seatbelt</th><th>Result</th></tr></thead>
+      <tbody id="logBody"><tr><td colspan="4">No exits yet. Start the simulation.</td></tr></tbody>
+    </table>
+
+    <h2>How it works</h2>
+    <ol>
+      <li>Vehicle enters the zone and gets a stable track ID.</li>
+      <li>Plate area is zoomed and read. Synthetic fallback here.</li>
+      <li>Driver area is zoomed and seatbelt status is checked.</li>
+      <li>At exit, plate and seatbelt are linked in one evidence record.</li>
+    </ol>
+
+    <h2>Limitations</h2>
+    <ul>
+      <li>Night, rain, and dense traffic can cause missed reads and ID switches.</li>
+      <li>OCR confidence matters. Low confidence plates need human review.</li>
+      <li>Synthetic data only. No real enforcement claim.</li>
+    </ul>
+
+    <h2>Tech stack</h2>
+    <p>Python, OpenCV, YOLO style detection interface, BoT-SORT style tracking interface, PaddleOCR interface, synthetic fallbacks for demo.</p>
+    <p><a href="/assets/demo.mp4">Watch the 20 second demo video</a></p>
+  </aside>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

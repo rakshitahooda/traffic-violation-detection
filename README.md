@@ -1,0 +1,96 @@
+# Traffic Violation Detection
+
+Original prototype inspired by a public LinkedIn post about AI powered traffic violation detection combining ANPR and seatbelt monitoring from one camera.
+
+This repo is an original synthetic portfolio prototype. It is not a copy of the post author's code, video, or system, and it is not for enforcement use.
+
+## What it does
+
+1. A vehicle enters a monitoring zone and gets a stable track ID.
+2. The plate area is zoomed and read. A synthetic fallback reader is used here, clearly labelled.
+3. The driver area is zoomed and seatbelt status is checked. A synthetic fallback checker is used here.
+4. When the vehicle exits, plate and seatbelt status are linked in one evidence record.
+5. Evidence can be exported as JSON. The UI also shows plate close-up and seatbelt zoom insets.
+
+## Demo video
+
+`assets/demo.mp4` is a 20 second original screen demo made for this repo. It shows the simulation scene and the live camera mode UI. No real CCTV footage is used.
+
+![Poster](assets/poster.png)
+
+## Run on Windows and PowerShell
+
+```powershell
+cd traffic-violation-detection
+py -m pip install -r requirements.txt
+py run.py
+```
+
+Then open http://127.0.0.1:8000/
+
+Use the Start simulation button for the synthetic road scene. Use Live camera to try browser webcam preview with a labelled synthetic overlay. If no camera or permission is available, the simulation still works.
+
+For Python desktop camera with OpenCV installed:
+
+```powershell
+py -m app.camera
+```
+
+## Run on Linux or macOS
+
+```bash
+cd traffic-violation-detection
+python3 -m pip install -r requirements.txt
+python3 run.py
+```
+
+## Tests
+
+```powershell
+py -m unittest discover -s tests -v
+```
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Current result: 9 tests pass.
+
+## Regenerate the demo video
+
+```bash
+python3 tools/make_demo_video.py
+```
+
+This writes `assets/demo.mp4` and `assets/poster.png`.
+
+## Tech stack
+
+Python, OpenCV, YOLO style detection interface, BoT-SORT style tracking interface, PaddleOCR interface, Pillow, standard library web server.
+
+Core demo runs with Pillow only. Real YOLO weights, BoT-SORT implementation, and PaddleOCR models are optional and are not bundled. When they are supplied, they can replace the synthetic fallbacks behind the reader interfaces in `app/pipeline.py`.
+
+## How tracking works here
+
+`app/pipeline.py` holds the real logic for this prototype:
+
+- `MonitoringZone` defines entry and exit bounds.
+- `ViolationPipeline` matches detections between frames using distance, assigns a new ID only when nothing close exists, and closes a track at exit.
+- Duplicate evidence for the same track is prevented.
+- `SyntheticPlateReader` and `SyntheticSeatbeltChecker` are deterministic fallbacks, labelled `synthetic_fallback` in every record.
+
+## Limitations
+
+- Synthetic data only. No accuracy claim for plates or seatbelts.
+- Night, rain, heavy traffic, and camera angle changes can cause ID switches and low OCR confidence in real systems.
+- Low confidence plates need human review. Duplicate violation prevention and OCR thresholding are design notes for a real build, not solved here.
+- Mobile phone usage detection is not included. It was mentioned as a next step in the source post.
+- Do not use for fines, enforcement, or legal evidence.
+
+## Project status
+
+Portfolio prototype for learning and demonstration. Windows run was tested on Linux only in this build environment. Please test the PowerShell steps on your machine and report any issue.
+
+## License
+
+MIT. See LICENSE.

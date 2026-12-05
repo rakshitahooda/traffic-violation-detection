@@ -1,0 +1,5 @@
+Pillow>=10.0
+# Optional for real model work, install only if you have weights and GPU/CPU time:
+# opencv-python>=4.8
+# ultralytics>=8.0
+# paddleocr>=2.7
