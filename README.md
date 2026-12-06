@@ -20,11 +20,11 @@ This repo is an original synthetic portfolio prototype. It is not a copy of the 
 
 ![Poster](assets/poster.png)
 
-Footage credit (shown on screen in the video): Lake Shore Drive Traffic, by Sea Cow (1 April 2022), CC BY-SA 4.0, via Wikimedia Commons. Source file: https://commons.wikimedia.org/wiki/File:Lake_Shore_Drive_Traffic.webm (direct file: https://upload.wikimedia.org/wikipedia/commons/d/d5/Lake_Shore_Drive_Traffic.webm). The clip is daylight realtime aerial footage of Lake Shore Drive by Lincoln Park in Chicago, IL, with bright even lighting and cars continuously moving in both directions. Attribution and ShareAlike are required under CC BY-SA 4.0. The original footage is not bundled in this repo.
+Footage credit (shown on screen in the video): Moving vehicles in Link road, Cuttack, Odisha, by Subhashish Panigrahi (26 December 2013), CC BY-SA 3.0, via Wikimedia Commons. Source file: https://commons.wikimedia.org/wiki/File:Moving_vehicles_in_Link_road,_Cuttack,_Odisha.webm (direct file: https://upload.wikimedia.org/wikipedia/commons/6/6d/Moving_vehicles_in_Link_road%2C_Cuttack%2C_Odisha.webm). The clip is realtime daytime traffic from a fixed elevated roadside camera at a busy intersection, with bright even lighting and vehicles continuously moving at natural speed. Attribution and ShareAlike are required under CC BY-SA 3.0. The original footage is not bundled in this repo.
 
 All overlay labels, tracking boxes, plate text, and seatbelt panels are original and illustrative. They are drawn by `tools/make_demo_video.py` for this demo only. Plate text and seatbelt status come from the synthetic fallbacks in `app/pipeline.py` and say so on screen. No real model inference (YOLO, BoT-SORT, or PaddleOCR) was run on this footage, and the demo makes no accuracy claim.
 
-Gap note: the footage is shot from high above the road in broad daylight, so individual plates and seatbelts cannot be read from the footage itself. The zoom insets are schematic panels from the synthetic pipeline, not pixel crops from the footage. A real deployment would need a closer street level camera for plate and seatbelt reads.
+Gap note: the footage is a wide intersection view in bright daylight, so individual plates and seatbelts cannot be read from the footage itself. The zoom insets are schematic panels from the synthetic pipeline, not pixel crops from the footage. A real deployment would need a closer street level camera for plate and seatbelt reads.
 
 ## Run on Windows and PowerShell
 

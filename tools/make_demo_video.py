@@ -1,10 +1,11 @@
 """Generate a 20 second demo video from licensed real traffic footage.
 
 Footage source (see README for full credit):
-  Lake Shore Drive Traffic, by Sea Cow (1 April 2022), CC BY-SA 4.0,
-  Wikimedia Commons. Daylight realtime aerial traffic footage.
-  File page: https://commons.wikimedia.org/wiki/File:Lake_Shore_Drive_Traffic.webm
-  Direct file: https://upload.wikimedia.org/wikipedia/commons/d/d5/Lake_Shore_Drive_Traffic.webm
+  Moving vehicles in Link road, Cuttack, Odisha, by Subhashish Panigrahi
+  (26 December 2013), CC BY-SA 3.0, Wikimedia Commons. Realtime daytime
+  traffic from a fixed elevated roadside camera with bright even lighting.
+  File page: https://commons.wikimedia.org/wiki/File:Moving_vehicles_in_Link_road,_Cuttack,_Odisha.webm
+  Direct file: https://upload.wikimedia.org/wikipedia/commons/6/6d/Moving_vehicles_in_Link_road%2C_Cuttack%2C_Odisha.webm
   Local copy is expected at assets/footage.webm (git ignored, not bundled).
   If the local file is missing, this script downloads it from the URL above.
 
@@ -30,9 +31,9 @@ from app.pipeline import synthetic_plate, SyntheticPlateReader, SyntheticSeatbel
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "assets"
-FOOTAGE_URL = "https://upload.wikimedia.org/wikipedia/commons/d/d5/Lake_Shore_Drive_Traffic.webm"
+FOOTAGE_URL = "https://upload.wikimedia.org/wikipedia/commons/6/6d/Moving_vehicles_in_Link_road%2C_Cuttack%2C_Odisha.webm"
 FOOTAGE_FILE = OUT_DIR / "footage.webm"
-FOOTAGE_START = 3.0
+FOOTAGE_START = 30.0
 W, H = 1280, 720
 FPS = 24
 SECONDS = 20
@@ -72,37 +73,37 @@ def interp(waypoints, t):
     return tuple(waypoints[-1][1:])
 
 
-# Aerial daylight view: road runs vertically in the centre of the frame.
-# Southbound cars move down and grow; northbound cars move up and shrink.
+# Fixed elevated roadside view: main road runs horizontally across frame.
+# Cars cross left to right and right to left in realtime at natural speed.
 TRACKS = [
     {
         "id": 6,  # focus track. synthetic checker returns not worn for 6
         "conf": 0.93,
-        "points": [(0, 630, 430, 16, 10), (5, 620, 520, 24, 14), (10, 600, 600, 34, 20), (13.5, 585, 685, 46, 26)],
+        "points": [(0, 560, 540, 78, 36), (6, 720, 530, 84, 38), (13.5, 980, 520, 92, 42)],
         "visible": (0, 13.5),
     },
     {
         "id": 4,
         "conf": 0.90,
-        "points": [(0, 660, 640, 36, 20), (8, 650, 520, 24, 14), (15, 640, 420, 14, 8)],
+        "points": [(0, 780, 430, 86, 30), (8, 620, 440, 80, 28), (15, 340, 450, 70, 24)],
         "visible": (0, 15),
     },
     {
         "id": 9,
         "conf": 0.88,
-        "points": [(0, 690, 660, 30, 17), (6, 685, 540, 22, 12), (12, 660, 450, 14, 8)],
+        "points": [(0, 300, 480, 72, 30), (6, 480, 485, 78, 32), (12, 700, 490, 84, 34)],
         "visible": (0, 12),
     },
     {
         "id": 2,
         "conf": 0.86,
-        "points": [(0, 640, 460, 18, 10), (5, 622, 540, 26, 15), (10, 605, 630, 40, 22)],
+        "points": [(0, 950, 440, 90, 32), (5, 760, 445, 84, 30), (10, 520, 455, 78, 28)],
         "visible": (0, 10),
     },
 ]
 
-ZONE = [(618, 375), (652, 375), (735, 720), (495, 720)]
-EXIT_Y = 660
+ZONE = [(120, 400), (1160, 400), (1160, 620), (120, 620)]
+EXIT_Y = 595
 
 
 def rounded_label(d, x, y, text, fill, fg, txt_font):
@@ -187,7 +188,7 @@ def draw_overlay(img: Image.Image, t: float) -> Image.Image:
 
     # Credits during main section
     if t < 14:
-        d.text((18, H - 26), "Footage: Lake Shore Drive Traffic by Sea Cow, CC BY-SA 4.0, Wikimedia Commons. Overlays are illustrative.",
+        d.text((18, H - 26), "Footage: Moving vehicles in Link road, Cuttack by Subhashish Panigrahi, CC BY-SA 3.0, Wikimedia Commons. Overlays are illustrative.",
                fill=(220, 220, 235, 220), font=font(13))
     else:
         d.text((18, H - 26), "Synthetic OCR and seatbelt fallbacks. Prototype only, not for enforcement.",
@@ -209,7 +210,7 @@ def draw_overlay(img: Image.Image, t: float) -> Image.Image:
         d.text((410, 282), "Python  |  YOLO  |  BoT-SORT  |  PaddleOCR  |  OpenCV", fill=MUTED, font=font(22))
         d.text((330, 330), "Prototype only. Synthetic OCR and seatbelt fallbacks.", fill=WHITE, font=font(19))
         d.text((360, 362), "Not for fines or legal evidence.", fill=AMBER, font=font(19, True))
-        d.text((250, 410), "Footage: Lake Shore Drive Traffic by Sea Cow, CC BY-SA 4.0, via Wikimedia Commons.", fill=MUTED, font=font(15))
+        d.text((250, 410), "Footage: Moving vehicles in Link road, Cuttack by Subhashish Panigrahi, CC BY-SA 3.0, via Wikimedia Commons.", fill=MUTED, font=font(15))
         d.text((470, 452), "Try it:  python run.py  then Live camera", fill=PURPLE, font=font(18, True))
 
     return img
