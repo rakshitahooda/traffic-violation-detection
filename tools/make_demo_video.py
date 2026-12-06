@@ -1,9 +1,10 @@
 """Generate a 20 second demo video from licensed real traffic footage.
 
 Footage source (see README for full credit):
-  Cars driving at night, by Editor, CC BY 3.0, Wikimedia Commons.
-  File page: https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm
-  Direct file: https://upload.wikimedia.org/wikipedia/commons/8/82/Cars_driving_at_night.webm
+  Lake Shore Drive Traffic, by Sea Cow (1 April 2022), CC BY-SA 4.0,
+  Wikimedia Commons. Daylight realtime aerial traffic footage.
+  File page: https://commons.wikimedia.org/wiki/File:Lake_Shore_Drive_Traffic.webm
+  Direct file: https://upload.wikimedia.org/wikipedia/commons/d/d5/Lake_Shore_Drive_Traffic.webm
   Local copy is expected at assets/footage.webm (git ignored, not bundled).
   If the local file is missing, this script downloads it from the URL above.
 
@@ -29,9 +30,9 @@ from app.pipeline import synthetic_plate, SyntheticPlateReader, SyntheticSeatbel
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "assets"
-FOOTAGE_URL = "https://upload.wikimedia.org/wikipedia/commons/8/82/Cars_driving_at_night.webm"
+FOOTAGE_URL = "https://upload.wikimedia.org/wikipedia/commons/d/d5/Lake_Shore_Drive_Traffic.webm"
 FOOTAGE_FILE = OUT_DIR / "footage.webm"
-FOOTAGE_START = 15.0
+FOOTAGE_START = 3.0
 W, H = 1280, 720
 FPS = 24
 SECONDS = 20
@@ -71,35 +72,37 @@ def interp(waypoints, t):
     return tuple(waypoints[-1][1:])
 
 
+# Aerial daylight view: road runs vertically in the centre of the frame.
+# Southbound cars move down and grow; northbound cars move up and shrink.
 TRACKS = [
     {
         "id": 6,  # focus track. synthetic checker returns not worn for 6
         "conf": 0.93,
-        "points": [(0, 520, 360, 70, 40), (5, 560, 430, 100, 55), (10, 610, 530, 140, 75), (13.5, 655, 640, 190, 105)],
+        "points": [(0, 630, 430, 16, 10), (5, 620, 520, 24, 14), (10, 600, 600, 34, 20), (13.5, 585, 685, 46, 26)],
         "visible": (0, 13.5),
     },
     {
         "id": 4,
         "conf": 0.90,
-        "points": [(0, 380, 330, 60, 35), (8, 410, 470, 105, 60), (15, 445, 680, 170, 100)],
+        "points": [(0, 660, 640, 36, 20), (8, 650, 520, 24, 14), (15, 640, 420, 14, 8)],
         "visible": (0, 15),
     },
     {
         "id": 9,
         "conf": 0.88,
-        "points": [(0, 1050, 520, 95, 50), (6, 985, 440, 75, 42), (12, 910, 385, 58, 35)],
+        "points": [(0, 690, 660, 30, 17), (6, 685, 540, 22, 12), (12, 660, 450, 14, 8)],
         "visible": (0, 12),
     },
     {
         "id": 2,
         "conf": 0.86,
-        "points": [(0, 300, 290, 45, 26), (5, 320, 340, 60, 35), (10, 345, 405, 82, 47)],
+        "points": [(0, 640, 460, 18, 10), (5, 622, 540, 26, 15), (10, 605, 630, 40, 22)],
         "visible": (0, 10),
     },
 ]
 
-ZONE = [(180, 290), (700, 280), (900, 720), (150, 720)]
-EXIT_Y = 620
+ZONE = [(618, 375), (652, 375), (735, 720), (495, 720)]
+EXIT_Y = 660
 
 
 def rounded_label(d, x, y, text, fill, fg, txt_font):
@@ -132,12 +135,12 @@ def draw_overlay(img: Image.Image, t: float) -> Image.Image:
             gx = x1 + (x2 - x1) * min(f + 0.5 / steps * 6, 1)
             gy = y1 + (y2 - y1) * min(f + 0.5 / steps * 6, 1)
             d.line([fx, fy, gx, gy], fill=PURPLE + (255,), width=3)
-    rounded_label(d, 196, 292, "MONITORING ZONE", (70, 40, 140, 230), WHITE, font(15, True))
+    rounded_label(d, 498, 382, "MONITORING ZONE", (70, 40, 140, 230), WHITE, font(15, True))
 
     # Exit line
-    for x in range(150, 900, 28):
+    for x in range(498, 735, 28):
         d.line([x, EXIT_Y, x + 16, EXIT_Y], fill=AMBER + (255,), width=3)
-    d.text((160, EXIT_Y - 24), "EXIT LINE", fill=AMBER, font=font(14, True))
+    d.text((500, EXIT_Y - 24), "EXIT LINE", fill=AMBER, font=font(14, True))
 
     # Tracks
     for tr in TRACKS:
@@ -149,7 +152,10 @@ def draw_overlay(img: Image.Image, t: float) -> Image.Image:
         x1, y1 = int(cx + bw / 2), int(cy + bh / 2)
         color = AMBER if tr["id"] == 6 else PURPLE
         d.rectangle([x0, y0, x1, y1], outline=color + (255,), width=3)
-        rounded_label(d, x0, max(y0 - 34, 56), f"ID {tr['id']}  car {tr['conf']:.2f}",
+        # Stagger labels so close tracks do not overlap in the aerial view.
+        label_lift = {"6": 62, "2": 34, "9": 34, "4": 34}.get(str(tr["id"]), 34)
+        label_x = x0 + (16 if tr["id"] in (9,) else 0)
+        rounded_label(d, label_x, max(y0 - label_lift, 56), f"ID {tr['id']}  car {tr['conf']:.2f}",
                       (18, 10, 42, 220), color, font(14, True))
 
     # Plate zoom inset
@@ -181,7 +187,7 @@ def draw_overlay(img: Image.Image, t: float) -> Image.Image:
 
     # Credits during main section
     if t < 14:
-        d.text((18, H - 26), "Footage: Cars driving at night, by Editor, CC BY 3.0, Wikimedia Commons. Overlays are illustrative.",
+        d.text((18, H - 26), "Footage: Lake Shore Drive Traffic by Sea Cow, CC BY-SA 4.0, Wikimedia Commons. Overlays are illustrative.",
                fill=(220, 220, 235, 220), font=font(13))
     else:
         d.text((18, H - 26), "Synthetic OCR and seatbelt fallbacks. Prototype only, not for enforcement.",
@@ -203,7 +209,7 @@ def draw_overlay(img: Image.Image, t: float) -> Image.Image:
         d.text((410, 282), "Python  |  YOLO  |  BoT-SORT  |  PaddleOCR  |  OpenCV", fill=MUTED, font=font(22))
         d.text((330, 330), "Prototype only. Synthetic OCR and seatbelt fallbacks.", fill=WHITE, font=font(19))
         d.text((360, 362), "Not for fines or legal evidence.", fill=AMBER, font=font(19, True))
-        d.text((250, 410), "Footage: Cars driving at night by Editor, CC BY 3.0, via Wikimedia Commons.", fill=MUTED, font=font(15))
+        d.text((250, 410), "Footage: Lake Shore Drive Traffic by Sea Cow, CC BY-SA 4.0, via Wikimedia Commons.", fill=MUTED, font=font(15))
         d.text((470, 452), "Try it:  python run.py  then Live camera", fill=PURPLE, font=font(18, True))
 
     return img

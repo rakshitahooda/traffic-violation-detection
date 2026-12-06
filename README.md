@@ -16,15 +16,15 @@ This repo is an original synthetic portfolio prototype. It is not a copy of the 
 
 ## Demo video
 
-`assets/demo.mp4` is a 20 second demo (1280 by 720) built for this repo. It shows real night highway footage with CCTV style overlays: a monitoring zone, YOLO style tracking boxes with track IDs, a plate zoom inset, a seatbelt zoom inset, and an exit verification footer that links plate and seatbelt status.
+`assets/demo.mp4` is a 20 second demo (1280 by 720) built for this repo. It shows real daytime traffic footage with CCTV style overlays: a monitoring zone, YOLO style tracking boxes with track IDs, a plate zoom inset, a seatbelt zoom inset, and an exit verification footer that links plate and seatbelt status.
 
 ![Poster](assets/poster.png)
 
-Footage credit (shown on screen in the video): Cars driving at night, by Editor (https://www.youtube.com/user/Editor), CC BY 3.0, via Wikimedia Commons. Source file: https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm (direct file: https://upload.wikimedia.org/wikipedia/commons/8/82/Cars_driving_at_night.webm). The clip shows cars on a highway at night. Attribution is required under CC BY 3.0. The original footage is not bundled in this repo.
+Footage credit (shown on screen in the video): Lake Shore Drive Traffic, by Sea Cow (1 April 2022), CC BY-SA 4.0, via Wikimedia Commons. Source file: https://commons.wikimedia.org/wiki/File:Lake_Shore_Drive_Traffic.webm (direct file: https://upload.wikimedia.org/wikipedia/commons/d/d5/Lake_Shore_Drive_Traffic.webm). The clip is daylight realtime aerial footage of Lake Shore Drive by Lincoln Park in Chicago, IL, with bright even lighting and cars continuously moving in both directions. Attribution and ShareAlike are required under CC BY-SA 4.0. The original footage is not bundled in this repo.
 
 All overlay labels, tracking boxes, plate text, and seatbelt panels are original and illustrative. They are drawn by `tools/make_demo_video.py` for this demo only. Plate text and seatbelt status come from the synthetic fallbacks in `app/pipeline.py` and say so on screen. No real model inference (YOLO, BoT-SORT, or PaddleOCR) was run on this footage, and the demo makes no accuracy claim.
 
-Gap note: no fully open licensed clip in this pass showed a close street level daytime view where real plates and seatbelts are readable. The night highway clip was chosen as the closest usable free footage, so the zoom insets are schematic panels from the synthetic pipeline, not pixel crops from the footage. A real deployment would need a closer camera for plate and seatbelt reads.
+Gap note: the footage is shot from high above the road in broad daylight, so individual plates and seatbelts cannot be read from the footage itself. The zoom insets are schematic panels from the synthetic pipeline, not pixel crops from the footage. A real deployment would need a closer street level camera for plate and seatbelt reads.
 
 ## Run on Windows and PowerShell
 
@@ -70,7 +70,7 @@ Current result: 9 tests pass.
 python3 tools/make_demo_video.py
 ```
 
-This writes `assets/demo.mp4` and `assets/poster.png`. On first run it downloads the credited footage from Wikimedia Commons to `assets/footage.webm` (git ignored). It needs ffmpeg available. Plate and seatbelt values in the overlays come from `app/pipeline.py` synthetic fallbacks and are labelled on screen.
+This writes `assets/demo.mp4` and `assets/poster.png`. On first run it downloads the credited daylight footage from Wikimedia Commons to `assets/footage.webm` (git ignored). It needs ffmpeg available. Plate and seatbelt values in the overlays come from `app/pipeline.py` synthetic fallbacks and are labelled on screen.
 
 ## Tech stack
 
