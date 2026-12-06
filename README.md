@@ -1,5 +1,7 @@
 # Traffic Violation Detection
 
+[![Checks](https://github.com/rakshitahooda/traffic-violation-detection/actions/workflows/checks.yml/badge.svg?branch=master)](https://github.com/rakshitahooda/traffic-violation-detection/actions/workflows/checks.yml)
+
 Original prototype inspired by a public LinkedIn post about AI powered traffic violation detection combining ANPR and seatbelt monitoring from one camera.
 
 This repo is an original synthetic portfolio prototype. It is not a copy of the post author's code, video, or system, and it is not for enforcement use.
