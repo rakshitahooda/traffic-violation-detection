@@ -1,26 +1,51 @@
-"""Generate a 20 second original demo video with Pillow and ffmpeg.
+"""Generate a 20 second demo video from licensed real traffic footage.
 
-No real footage is used. All scenes are synthetic drawings created
-for this prototype, with clear on screen labels.
+Footage source (see README for full credit):
+  Cars driving at night, by Editor, CC BY 3.0, Wikimedia Commons.
+  File page: https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm
+  Direct file: https://upload.wikimedia.org/wikipedia/commons/8/82/Cars_driving_at_night.webm
+  Local copy is expected at assets/footage.webm (git ignored, not bundled).
+  If the local file is missing, this script downloads it from the URL above.
+
+All tracking boxes, plate text and seatbelt panels are illustrative
+overlays drawn for this demo. Plate and seatbelt values come from the
+synthetic fallbacks in app/pipeline.py and are labelled as such.
+They do not come from real model inference on the footage.
+
 Usage: python tools/make_demo_video.py
 Output: assets/demo.mp4 and assets/poster.png
 """
-from pathlib import Path
+from __future__ import annotations
+
+import io
 import subprocess
 import sys
+import urllib.request
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from PIL import Image, ImageDraw, ImageFont
-from app.pipeline import synthetic_plate
+from app.pipeline import synthetic_plate, SyntheticPlateReader, SyntheticSeatbeltChecker
 
 ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "assets"
+FOOTAGE_URL = "https://upload.wikimedia.org/wikipedia/commons/8/82/Cars_driving_at_night.webm"
+FOOTAGE_FILE = OUT_DIR / "footage.webm"
+FOOTAGE_START = 15.0
 W, H = 1280, 720
 FPS = 24
 SECONDS = 20
+TOTAL_FRAMES = FPS * SECONDS
+
+PURPLE = (139, 108, 255)
+AMBER = (255, 179, 71)
+WHITE = (244, 241, 255)
+MUTED = (201, 194, 232)
+GREEN = (125, 255, 168)
+RED = (255, 112, 112)
 
 
-def font(size, bold=False):
-    # Pillow default font is small; use DejaVu if present for readability.
+def font(size: int, bold: bool = False):
     candidates = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
@@ -31,110 +56,210 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 
-def draw_frame(frame_idx: int):
-    t = frame_idx / FPS
-    img = Image.new("RGB", (W, H), (22, 15, 54))
-    d = ImageDraw.Draw(img)
-    # Header
-    d.rectangle([0, 0, W, 92], fill=(34, 22, 71))
-    d.text((28, 18), "Traffic Violation Detection", fill=(244, 241, 255), font=font(34, True))
-    d.text((28, 58), "Original synthetic prototype  |  ANPR + Seatbelt  |  Not for enforcement", fill=(201, 194, 232), font=font(18))
-    # Time badge
-    d.text((W - 180, 22), f"{t:04.1f}s / 20s", fill=(255, 179, 71), font=font(22, True))
+def interp(waypoints, t):
+    if t <= waypoints[0][0]:
+        return tuple(waypoints[0][1:])
+    for i in range(1, len(waypoints)):
+        if t <= waypoints[i][0]:
+            t0 = waypoints[i - 1][0]
+            v0 = waypoints[i - 1][1:]
+            t1 = waypoints[i][0]
+            v1 = waypoints[i][1:]
+            span = max(t1 - t0, 0.001)
+            f = (t - t0) / span
+            return tuple(v0[k] + (v1[k] - v0[k]) * f for k in range(4))
+    return tuple(waypoints[-1][1:])
 
+
+TRACKS = [
+    {
+        "id": 6,  # focus track. synthetic checker returns not worn for 6
+        "conf": 0.93,
+        "points": [(0, 520, 360, 70, 40), (5, 560, 430, 100, 55), (10, 610, 530, 140, 75), (13.5, 655, 640, 190, 105)],
+        "visible": (0, 13.5),
+    },
+    {
+        "id": 4,
+        "conf": 0.90,
+        "points": [(0, 380, 330, 60, 35), (8, 410, 470, 105, 60), (15, 445, 680, 170, 100)],
+        "visible": (0, 15),
+    },
+    {
+        "id": 9,
+        "conf": 0.88,
+        "points": [(0, 1050, 520, 95, 50), (6, 985, 440, 75, 42), (12, 910, 385, 58, 35)],
+        "visible": (0, 12),
+    },
+    {
+        "id": 2,
+        "conf": 0.86,
+        "points": [(0, 300, 290, 45, 26), (5, 320, 340, 60, 35), (10, 345, 405, 82, 47)],
+        "visible": (0, 10),
+    },
+]
+
+ZONE = [(180, 290), (700, 280), (900, 720), (150, 720)]
+EXIT_Y = 620
+
+
+def rounded_label(d, x, y, text, fill, fg, txt_font):
+    box = [x, y, x + d.textlength(text, font=txt_font) + 18, y + 30]
+    d.rounded_rectangle(box, radius=8, fill=fill)
+    d.text((x + 9, y + 5), text, fill=fg, font=txt_font)
+    return box
+
+
+def draw_overlay(img: Image.Image, t: float) -> Image.Image:
+    d = ImageDraw.Draw(img, "RGBA")
+    # Header bar
+    d.rectangle([0, 0, W, 52], fill=(18, 10, 42, 220))
+    d.text((18, 13), "CAM 01  |  TRAFFIC VIOLATION DETECTION", fill=WHITE, font=font(20, True))
+    ss = int(t)
+    d.text((W - 260, 14), f"00:{ss:02d} / 00:20", fill=AMBER, font=font(20, True))
+    d.ellipse([W - 100, 18, W - 84, 34], fill=(255, 60, 60, 255))
+    d.text((W - 78, 14), "REC", fill=(255, 120, 120), font=font(18, True))
+
+    # Monitoring zone (dashed purple)
+    for i in range(len(ZONE)):
+        x1, y1 = ZONE[i]
+        x2, y2 = ZONE[(i + 1) % len(ZONE)]
+        length = max(abs(x2 - x1), abs(y2 - y1))
+        steps = int(length / 18)
+        for s in range(steps):
+            f = s / steps
+            fx = x1 + (x2 - x1) * f
+            fy = y1 + (y2 - y1) * f
+            gx = x1 + (x2 - x1) * min(f + 0.5 / steps * 6, 1)
+            gy = y1 + (y2 - y1) * min(f + 0.5 / steps * 6, 1)
+            d.line([fx, fy, gx, gy], fill=PURPLE + (255,), width=3)
+    rounded_label(d, 196, 292, "MONITORING ZONE", (70, 40, 140, 230), WHITE, font(15, True))
+
+    # Exit line
+    for x in range(150, 900, 28):
+        d.line([x, EXIT_Y, x + 16, EXIT_Y], fill=AMBER + (255,), width=3)
+    d.text((160, EXIT_Y - 24), "EXIT LINE", fill=AMBER, font=font(14, True))
+
+    # Tracks
+    for tr in TRACKS:
+        a, b = tr["visible"]
+        if t < a or t > b:
+            continue
+        cx, cy, bw, bh = interp(tr["points"], t)
+        x0, y0 = int(cx - bw / 2), int(cy - bh / 2)
+        x1, y1 = int(cx + bw / 2), int(cy + bh / 2)
+        color = AMBER if tr["id"] == 6 else PURPLE
+        d.rectangle([x0, y0, x1, y1], outline=color + (255,), width=3)
+        rounded_label(d, x0, max(y0 - 34, 56), f"ID {tr['id']}  car {tr['conf']:.2f}",
+                      (18, 10, 42, 220), color, font(14, True))
+
+    # Plate zoom inset
+    if 3 <= t < 14:
+        px, py, pw, ph = 920, 72, 340, 168
+        d.rectangle([px, py, px + pw, py + ph], fill=(10, 6, 28, 225), outline=WHITE + (255,), width=2)
+        d.text((px + 12, py + 8), "PLATE ZOOM", fill=WHITE, font=font(15, True))
+        plate = synthetic_plate(6)
+        bx = px + 30
+        by = py + 42
+        d.rectangle([bx, by, bx + 240, by + 62], fill=(245, 245, 245, 255), outline=(20, 20, 120, 255), width=3)
+        d.text((bx + 55, by + 12), plate, fill=(20, 20, 60), font=font(32, True))
+        _, conf, src = SyntheticPlateReader().read(6)
+        d.text((px + 12, py + 116), f"PADDLEOCR  conf {conf:.2f}", fill=MUTED, font=font(15))
+        d.text((px + 12, py + 138), "synthetic fallback (labelled)", fill=AMBER, font=font(13))
+
+    # Seatbelt inset
+    if 7 <= t < 16:
+        sx, sy, sw, sh = 920, 500, 340, 150
+        status, sconf = SyntheticSeatbeltChecker().check(6)
+        d.rectangle([sx, sy, sx + sw, sy + sh], fill=(10, 6, 28, 225), outline=WHITE + (255,), width=2)
+        d.text((sx + 12, sy + 8), "SEATBELT ZOOM", fill=WHITE, font=font(15, True))
+        # driver silhouette: head circle and shoulders, belt diagonal
+        d.ellipse([sx + 170, sy + 42, sx + 200, sy + 72], outline=WHITE + (255,), width=3)
+        d.line([sx + 140, sy + 116, sx + 225, sy + 76], fill=RED + (255,), width=5)
+        d.text((sx + 32, sy + 86), "Driver", fill=MUTED, font=font(14))
+        d.text((sx + 12, sy + 112), f"{status.replace('_', ' ').upper()}  conf {sconf:.2f}", fill=RED, font=font(16, True))
+        d.text((sx + 12, sy + 134), "synthetic checker (labelled)", fill=AMBER, font=font(13))
+
+    # Credits during main section
     if t < 14:
-        # Simulation scene
-        entry_x, exit_x = 180, 980
-        d.rectangle([entry_x, 110, exit_x, 640], outline=(139, 108, 255), width=6)
-        d.text((entry_x + 16, 122), "MONITORING ZONE", fill=(244, 241, 255), font=font(20, True))
-        d.rectangle([0, 470, W, H], fill=(42, 31, 82))
-        # Cars moving across, staggered
-        lanes = [250, 360, 470]
-        colors = [(124, 92, 255), (58, 160, 255), (255, 107, 157)]
-        for i in range(3):
-            start = -200 + i * 260
-            x = int(start + t * 95)
-            y = lanes[i]
-            if x < -220 or x > W + 40:
-                continue
-            tid = i + 1 + int(t // 5)
-            plate = synthetic_plate(tid)
-            belt = "not_worn" if tid % 3 == 0 else "worn"
-            d.rectangle([x, y, x + 150, y + 80], fill=colors[i], outline=(255, 255, 255), width=3)
-            d.rectangle([x + 22, y + 14, x + 66, y + 48], fill=(13, 8, 32))
-            d.text((x + 10, y + 58), f"ID {tid}", fill=(255, 255, 255), font=font(16, True))
-            # Plate zoom
-            d.rectangle([x, y - 64, x + 150, y - 16], fill=(255, 255, 255))
-            d.text((x + 18, y - 50), plate, fill=(22, 15, 54), font=font(22, True))
-            # Seatbelt zoom
-            d.rectangle([x + 82, y + 92, x + 232, y + 140], fill=(22, 15, 54))
-            col = (125, 255, 168) if belt == "worn" else (255, 112, 112)
-            d.text((x + 92, y + 106), f"Belt: {belt}", fill=col, font=font(16, True))
-        # Evidence panel
-        d.rectangle([880, 540, 1260, 700], fill=(20, 12, 45))
-        d.text((900, 556), "Evidence at exit", fill=(244, 241, 255), font=font(20, True))
-        d.text((900, 588), "Plate + seatbelt linked", fill=(201, 194, 232), font=font(16))
-        d.text((900, 616), "Full frame + plate close-up", fill=(201, 194, 232), font=font(16))
-        d.text((900, 644), "Saved as JSON record", fill=(201, 194, 232), font=font(16))
-        if t > 10:
-            d.text((900, 672), "Example: ID 3, seatbelt violation", fill=(255, 179, 71), font=font(16, True))
+        d.text((18, H - 26), "Footage: Cars driving at night, by Editor, CC BY 3.0, Wikimedia Commons. Overlays are illustrative.",
+               fill=(220, 220, 235, 220), font=font(13))
     else:
-        # Live camera mode UI
-        d.text((40, 130), "LIVE CAMERA MODE", fill=(255, 179, 71), font=font(28, True))
-        # Fake webcam frame with synthetic overlay, labelled clearly
-        d.rectangle([60, 180, 780, 620], fill=(13, 8, 32), outline=(139, 108, 255), width=4)
-        d.text((80, 200), "Webcam preview (browser or OpenCV)", fill=(201, 194, 232), font=font(18))
-        d.rectangle([300, 300, 560, 470], outline=(255, 179, 71), width=5)
-        d.text((310, 280), "SYNTHETIC OVERLAY - ID 1 - " + synthetic_plate(1), fill=(255, 255, 255), font=font(18, True))
-        d.text((80, 560), "No camera? Synthetic simulation still runs.", fill=(201, 194, 232), font=font(16))
-        # Side steps
-        steps = [
-            "1. Vehicle enters zone",
-            "2. Track ID assigned",
-            "3. Plate zoom + OCR",
-            "4. Seatbelt zoom check",
-            "5. Exit verification",
-            "6. Evidence JSON saved",
-        ]
-        y = 200
-        for s in steps:
-            d.text((830, y), s, fill=(244, 241, 255), font=font(20, True))
-            y += 52
-        d.text((830, y + 10), "Try it: python run.py", fill=(139, 108, 255), font=font(20, True))
-        d.text((830, y + 42), "Then open Live Camera", fill=(139, 108, 255), font=font(20, True))
+        d.text((18, H - 26), "Synthetic OCR and seatbelt fallbacks. Prototype only, not for enforcement.",
+               fill=(220, 220, 235, 220), font=font(13))
 
-    d.text((28, H - 26), "Synthetic prototype. Plate and seatbelt results are fallbacks, not real model accuracy.", fill=(160, 150, 200), font=font(14))
+    # Evidence footer at exit
+    if t >= 14:
+        d.rectangle([0, H - 70, W, H], fill=(18, 10, 42, 235))
+        plate = synthetic_plate(6)
+        d.text((18, H - 56), f"EXIT VERIFIED   ID 6   |   PLATE {plate}   |   SEATBELT NOT WORN   |   EVIDENCE RECORD SAVED (DEMO)",
+               fill=AMBER, font=font(18, True))
+        d.text((18, H - 28), "Plate and seatbelt status linked for one track, as in the pipeline.",
+               fill=MUTED, font=font(14))
+
+    # End card
+    if t >= 18:
+        d.rectangle([0, 0, W, H], fill=(14, 8, 36, 200))
+        d.text((440, 220), "Traffic Violation Detection", fill=WHITE, font=font(38, True))
+        d.text((410, 282), "Python  |  YOLO  |  BoT-SORT  |  PaddleOCR  |  OpenCV", fill=MUTED, font=font(22))
+        d.text((330, 330), "Prototype only. Synthetic OCR and seatbelt fallbacks.", fill=WHITE, font=font(19))
+        d.text((360, 362), "Not for fines or legal evidence.", fill=AMBER, font=font(19, True))
+        d.text((250, 410), "Footage: Cars driving at night by Editor, CC BY 3.0, via Wikimedia Commons.", fill=MUTED, font=font(15))
+        d.text((470, 452), "Try it:  python run.py  then Live camera", fill=PURPLE, font=font(18, True))
+
     return img
 
 
+def ensure_footage():
+    OUT_DIR.mkdir(exist_ok=True)
+    if FOOTAGE_FILE.exists() and FOOTAGE_FILE.stat().st_size > 1000000:
+        return
+    print(f"Downloading footage from {FOOTAGE_URL}")
+    urllib.request.urlretrieve(FOOTAGE_URL, FOOTAGE_FILE)
+
+
 def main():
-    out_dir = ROOT / "assets"
-    out_dir.mkdir(exist_ok=True)
-    out_mp4 = out_dir / "demo.mp4"
-    poster = out_dir / "poster.png"
-    total = FPS * SECONDS
-    cmd = [
-        "ffmpeg", "-y",
+    ensure_footage()
+    out_mp4 = OUT_DIR / "demo.mp4"
+    poster = OUT_DIR / "poster.png"
+    import tempfile
+    frame_dir = Path(tempfile.mkdtemp(prefix="demo_frames_"))
+    extract = [
+        "ffmpeg", "-y", "-v", "error",
+        "-ss", str(FOOTAGE_START), "-i", str(FOOTAGE_FILE),
+        "-t", str(SECONDS), "-vf", f"scale={W}:{H},fps={FPS}",
+        str(frame_dir / "f%04d.png"),
+    ]
+    subprocess.run(extract, check=True)
+    raw_frames = sorted(frame_dir.glob("f*.png"))
+    if len(raw_frames) < TOTAL_FRAMES - 2:
+        raise SystemExit(f"Only extracted {len(raw_frames)} frames, expected {TOTAL_FRAMES}")
+    encode = [
+        "ffmpeg", "-y", "-v", "error",
         "-f", "image2pipe", "-vcodec", "png", "-r", str(FPS), "-i", "-",
         "-vcodec", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
         "-movflags", "+faststart", str(out_mp4),
     ]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for i in range(total):
-        img = draw_frame(i)
-        if i == 120:
+    writer = subprocess.Popen(encode, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert writer.stdin is not None
+    frames_written = 0
+    for raw_path in raw_frames:
+        img = Image.open(raw_path).convert("RGB")
+        t = frames_written / FPS
+        img = draw_overlay(img, t)
+        if frames_written == 8 * FPS:
             img.save(poster)
-        buf = img.tobytes()
-        # Write PNG bytes via pipe: encode to memory
-        import io
         bio = io.BytesIO()
         img.save(bio, format="PNG")
-        proc.stdin.write(bio.getvalue())
-    proc.stdin.close()
-    proc.wait()
-    if proc.returncode != 0:
-        raise SystemExit(f"ffmpeg failed with code {proc.returncode}")
-    print(f"Wrote {out_mp4} ({total} frames, {SECONDS}s)")
+        writer.stdin.write(bio.getvalue())
+        frames_written += 1
+    writer.stdin.close()
+    writer.wait()
+    subprocess.run(["rm", "-rf", str(frame_dir)])
+    if writer.returncode != 0:
+        raise SystemExit(f"ffmpeg encode failed with code {writer.returncode}")
+    if frames_written < TOTAL_FRAMES - 2:
+        raise SystemExit(f"Only extracted {frames_written} frames, expected {TOTAL_FRAMES}")
+    print(f"Wrote {out_mp4} ({frames_written} frames, {SECONDS}s)")
     print(f"Wrote {poster}")
 
 
