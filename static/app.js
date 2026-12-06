@@ -97,24 +97,50 @@ document.getElementById('exportBtn').onclick = async () => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'evidence.json'; a.click();
 };
+let liveStream = null, liveTimer = null;
+function showLiveMsg(msg) { camMsg.hidden = false; camMsg.textContent = msg; }
+function stopLive() {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  if (liveStream) { liveStream.getTracks().forEach(tr => tr.stop()); liveStream = null; }
+  cam.srcObject = null;
+  canvas.hidden = false; cam.hidden = true; camOverlay.hidden = true; camMsg.hidden = true;
+  document.getElementById('stopLiveBtn').hidden = true;
+  draw();
+}
+document.getElementById('stopLiveBtn').onclick = stopLive;
 document.getElementById('liveBtn').onclick = async () => {
+  if (liveStream) { showLiveMsg('Live camera is already on. Use Stop live to go back to the simulation.'); return; }
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    canvas.hidden = false; cam.hidden = true; camOverlay.hidden = true;
+    showLiveMsg('Camera blocked: this page is not a secure context. Open it as http://127.0.0.1:8000/ on this same computer. Do not use a LAN IP like http://192.168.x.x:8000/ for the first test, browsers block camera there.');
+    return;
+  }
   canvas.hidden = true; cam.hidden = false; camOverlay.hidden = false;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-    cam.srcObject = stream; camMsg.hidden = false;
-    camMsg.textContent = 'Live camera preview is on. Detection boxes here are a labelled synthetic overlay for demo, not real model output.';
+    liveStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    cam.srcObject = liveStream;
+    showLiveMsg('Live camera preview is on. Boxes here are a labelled synthetic overlay for demo, not real YOLO or OCR output. Click Stop live to return.');
+    document.getElementById('stopLiveBtn').hidden = false;
     const octx = camOverlay.getContext('2d');
-    setInterval(() => {
+    if (liveTimer) clearInterval(liveTimer);
+    liveTimer = setInterval(() => {
       if (cam.hidden) return;
       octx.clearRect(0, 0, 1280, 720);
       octx.strokeStyle = '#ffb347'; octx.lineWidth = 4;
       octx.strokeRect(420, 240, 380, 220);
       octx.fillStyle = '#fff'; octx.font = 'bold 22px system-ui';
       octx.fillText('SYNTHETIC OVERLAY - ID 1 - ' + plateFor(1), 430, 230);
+      octx.fillStyle = '#ffb347'; octx.font = 'bold 16px system-ui';
+      octx.fillText('Synthetic prototype. Not real detection. Not for enforcement.', 430, 480);
     }, 800);
   } catch (e) {
-    camMsg.hidden = false;
-    camMsg.textContent = 'No camera permission or no camera found. Synthetic simulation still works. This is expected on many servers.';
+    canvas.hidden = false; cam.hidden = true; camOverlay.hidden = true;
+    let hint = 'Unknown camera error.';
+    if (e && e.name === 'NotAllowedError') hint = 'Permission denied. Click the camera icon in the browser address bar, allow camera for 127.0.0.1, then click Live camera again.';
+    else if (e && e.name === 'NotFoundError') hint = 'No camera found. Check Windows Settings > Privacy and security > Camera is on, and that no other app is using the camera.';
+    else if (e && e.name === 'NotReadableError') hint = 'Camera is busy in another app (Teams, Zoom, another tab). Close it there and try again.';
+    else if (e && e.name === 'OverconstrainedError') hint = 'Requested camera settings not supported. Try again, the code falls back automatically next try.';
+    showLiveMsg('Live camera failed (' + (e && e.name ? e.name : 'error') + '). ' + hint + ' The synthetic simulation still works.');
   }
 };
 draw();

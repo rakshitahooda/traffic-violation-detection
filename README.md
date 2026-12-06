@@ -26,7 +26,9 @@ All overlay labels, tracking boxes, plate text, and seatbelt panels are original
 
 Gap note: the footage is a wide intersection view in bright daylight, so individual plates and seatbelts cannot be read from the footage itself. The zoom insets are schematic panels from the synthetic pipeline, not pixel crops from the footage. A real deployment would need a closer street level camera for plate and seatbelt reads.
 
-## Run on Windows and PowerShell
+## Run on Windows and PowerShell (live camera, step by step)
+
+Open PowerShell in the folder that contains this repo, then run each line one at a time:
 
 ```powershell
 cd traffic-violation-detection
@@ -34,15 +36,36 @@ py -m pip install -r requirements.txt
 py run.py
 ```
 
-Then open http://127.0.0.1:8000/
+You should see `Traffic prototype running at http://127.0.0.1:8000/`. Leave that window open. In your browser open exactly this address:
 
-Use the Start simulation button for the synthetic road scene. Use Live camera to try browser webcam preview with a labelled synthetic overlay. If no camera or permission is available, the simulation still works.
+```text
+http://127.0.0.1:8000/
+```
 
-For Python desktop camera with OpenCV installed:
+Use the Start simulation button for the synthetic road scene. For live mode, click Live camera and allow camera when the browser asks.
+
+### What live mode shows
+
+Live mode shows your real webcam preview with a labelled synthetic overlay: an amber box marked `SYNTHETIC OVERLAY - ID 1`, plus the note `Synthetic prototype. Not real detection.` The box and plate text do not come from YOLO or PaddleOCR. They are a demo overlay so you can see the layout working on a real camera feed. The synthetic Start simulation button is the mode that fills the evidence log.
+
+### Troubleshooting live camera
+
+- `Camera blocked: this page is not a secure context`: you opened a LAN or other IP address. Browsers only allow camera on `http://127.0.0.1:8000/` or `http://localhost:8000/`, or on HTTPS. Open `http://127.0.0.1:8000/` on the same computer for the first test.
+- `Permission denied`: click the camera or site settings icon in the browser address bar, allow camera for 127.0.0.1, then click Live camera again.
+- `No camera found`: check Windows Settings, Privacy and security, Camera is on, and allow the browser app. Try another browser if one app is blocked.
+- `Camera is busy in another app`: close Teams, Zoom, Meet, or other tabs using the camera, then try again.
+- Black camera preview: some USB cameras need a moment to start. Click Stop live, wait a few seconds, then click Live camera again.
+
+### Python desktop camera (optional)
+
+This path needs OpenCV and shows the same labelled synthetic overlay in a desktop window:
 
 ```powershell
+py -m pip install opencv-python
 py -m app.camera
 ```
+
+Press q to quit. On Windows the code tries the DSHOW backend first, which is the backend that usually opens a webcam in OpenCV. If no webcam is found it prints the checks above and exits without breaking the browser demo.
 
 ## Run on Linux or macOS
 

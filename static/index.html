@@ -12,11 +12,13 @@
   <h1>Traffic Violation Detection</h1>
   <p class="sub">One camera zone. Vehicle tracking, plate reading, seatbelt check, and evidence at exit.</p>
   <p class="note">Synthetic demo. Not for enforcement. Plate and seatbelt results here are labelled synthetic fallbacks.</p>
+  <p class="sub">Live camera: open <b>http://127.0.0.1:8000/</b> on this computer, click Live camera, and allow camera when the browser asks. The preview is your real webcam with a labelled synthetic overlay. If you open a LAN IP address instead, the browser blocks the camera.</p>
 </header>
 
 <section class="controls" aria-label="Controls">
   <button id="simBtn">Start simulation</button>
   <button id="liveBtn">Live camera</button>
+  <button id="stopLiveBtn" hidden>Stop live</button>
   <button id="pauseBtn">Pause</button>
   <button id="resetBtn">Reset log</button>
   <button id="exportBtn">Export evidence JSON</button>

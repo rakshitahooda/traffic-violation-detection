@@ -11,9 +11,11 @@ button { background:var(--accent); color:white; border:0; border-radius:999px; p
 button:hover { filter:brightness(1.15); }
 label { display:flex; gap:8px; align-items:center; color:var(--muted); font-size:14px; }
 main { display:grid; grid-template-columns: 1.8fr 1fr; gap:20px; padding:20px 32px 40px; }
-.stage { position:relative; background:#0d0820; border:1px solid var(--line); border-radius:20px; overflow:hidden; }
-canvas, video { width:100%; height:auto; display:block; }
-#camOverlay { position:absolute; inset:0; }
+.stage { position:relative; background:#0d0820; border:1px solid var(--line); border-radius:20px; overflow:hidden; aspect-ratio:16/9; }
+canvas, video { width:100%; height:100%; display:block; }
+#scene { object-fit:cover; }
+#cam { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; }
+#camOverlay { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
 .camMsg { position:absolute; left:16px; bottom:16px; right:16px; background:rgba(20,12,45,.92); padding:12px 14px; border-radius:12px; }
 aside { background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:20px; }
 h2 { margin:22px 0 10px; font-size:20px; }
