@@ -110,6 +110,18 @@ Core demo runs with Pillow only. Real YOLO weights, BoT-SORT implementation, and
 - Duplicate evidence for the same track is prevented.
 - `SyntheticPlateReader` and `SyntheticSeatbeltChecker` are deterministic fallbacks, labelled `synthetic_fallback` in every record.
 
+## Project files
+
+- `run.py` - starts the local server through `app/server.py`.
+- `run.bat` and `run.ps1` - Windows wrappers that install requirements and then run `run.py`.
+- `app/server.py` - standard library web server and static file serving.
+- `app/pipeline.py` - tracking logic plus the labelled synthetic plate and seatbelt fallbacks.
+- `app/camera.py` - optional desktop camera window; needs OpenCV.
+- `app/synthetic.py` - synthetic road scene used by the simulation mode.
+- `tests/` - pipeline and server tests.
+- `tools/make_demo_video.py` - regenerates `assets/demo.mp4` and `assets/poster.png`.
+- `assets/` - demo video and poster. The downloaded source footage is git ignored.
+
 ## Limitations
 
 - Synthetic data only. No accuracy claim for plates or seatbelts.
@@ -120,7 +132,7 @@ Core demo runs with Pillow only. Real YOLO weights, BoT-SORT implementation, and
 
 ## Project status
 
-Portfolio prototype for learning and demonstration. Windows run was tested on Linux only in this build environment. Please test the PowerShell steps on your machine and report any issue.
+Portfolio prototype for learning and demonstration. The pipeline and server tests run anywhere Python 3 is available. The PowerShell live-camera steps are documented for Windows, but they still need a maintainer run on a real Windows machine with a webcam before claiming Windows verification.
 
 ## License
 
