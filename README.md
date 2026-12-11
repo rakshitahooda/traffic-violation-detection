@@ -101,6 +101,31 @@ Python, OpenCV, YOLO style detection interface, BoT-SORT style tracking interfac
 
 Core demo runs with Pillow only. Real YOLO weights, BoT-SORT implementation, and PaddleOCR models are optional and are not bundled. When they are supplied, they can replace the synthetic fallbacks behind the reader interfaces in `app/pipeline.py`.
 
+## Evidence record example
+
+Each closed track produces one evidence record. The sample below is the first record returned by `ViolationPipeline().sample_evidence()` in `app/pipeline.py`:
+
+```json
+{
+  "track_id": 2,
+  "plate_number": "RRH-826",
+  "plate_confidence": 0.88,
+  "plate_source": "synthetic_fallback",
+  "seatbelt_status": "worn",
+  "seatbelt_confidence": 0.88,
+  "violation": "none",
+  "entered_frame": 0,
+  "exited_frame": 27,
+  "zone": {
+    "entry_x": 180,
+    "exit_x": 980
+  },
+  "note": "Synthetic prototype evidence. Not for enforcement."
+}
+```
+
+`violation` is `seatbelt_not_worn` when the synthetic seatbelt checker reports `not_worn`, and `none` otherwise. `plate_source` is `synthetic_fallback` for the built in readers; a real reader plugged into the same interfaces would change that value. Exported logs use the same record shape and are written to `evidence.json` by `export_evidence`.
+
 ## How tracking works here
 
 `app/pipeline.py` holds the real logic for this prototype:
