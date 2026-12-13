@@ -69,11 +69,17 @@ Press q to quit. On Windows the code tries the DSHOW backend first, which is the
 
 ## Run on Linux or macOS
 
+Use a virtual environment so the Pillow install stays local to this repo:
+
 ```bash
 cd traffic-violation-detection
-python3 -m pip install -r requirements.txt
-python3 run.py
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run.py
 ```
+
+You should see `Traffic prototype running at http://127.0.0.1:8000/`. Leave that terminal open, open http://127.0.0.1:8000/ in your browser, and press Ctrl+C in the terminal to stop the server. The server binds to 127.0.0.1 only, so the page works on this computer; `127.0.0.1` and `localhost` count as secure contexts for camera access, while a LAN IP address does not. Simulation mode needs no camera. On macOS the activation line is the same (`source .venv/bin/activate`); if `python3` is missing, install Python 3 from python.org or your package manager first.
 
 ## Tests
 
