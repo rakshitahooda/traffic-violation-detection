@@ -63,6 +63,29 @@ class TestPipeline(unittest.TestCase):
             data = json.loads(Path(out).read_text())
             self.assertEqual(data, pipe.evidence_log)
 
+    def test_invalid_zone_and_detection_are_rejected(self):
+        with self.assertRaises(ValueError):
+            MonitoringZone(entry_x=900, exit_x=100)
+        with self.assertRaises(ValueError):
+            MonitoringZone(y_min=700, y_max=100)
+        with self.assertRaises(ValueError):
+            Detection(x=200, y=260, w=0, h=80)
+        with self.assertRaises(ValueError):
+            Detection(x=200, y=260, w=150, h=80, confidence=1.5)
+        with self.assertRaises(ValueError):
+            Detection(x=200, y=260, w=True, h=80)
+
+    def test_one_track_matches_at_most_once_per_frame(self):
+        pipe = ViolationPipeline()
+        pipe.process_frame(0, [Detection(x=200, y=260, w=150, h=80)])
+        updated = pipe.process_frame(1, [
+            Detection(x=210, y=260, w=150, h=80),
+            Detection(x=212, y=260, w=150, h=80),
+        ])
+        ids = [t.track_id for t in updated]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(pipe.tracks), 2)
+
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()
         sample = pipe.sample_evidence()

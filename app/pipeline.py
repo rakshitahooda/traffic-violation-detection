@@ -26,6 +26,18 @@ class Detection:
     label: str = "car"
     confidence: float = 0.9
 
+    def __post_init__(self):
+        for name in ("x", "y", "w", "h"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"Detection {name} must be an integer")
+        if self.w <= 0 or self.h <= 0:
+            raise ValueError("Detection w and h must be positive")
+        if isinstance(self.confidence, bool) or not isinstance(self.confidence, (int, float)):
+            raise ValueError("Detection confidence must be a number")
+        if not 0.0 <= float(self.confidence) <= 1.0:
+            raise ValueError("Detection confidence must be between 0 and 1")
+
 
 @dataclass
 class VehicleTrack:
@@ -49,6 +61,13 @@ class VehicleTrack:
 
 class MonitoringZone:
     def __init__(self, entry_x: int = 180, exit_x: int = 980, y_min: int = 120, y_max: int = 620):
+        for name, value in (("entry_x", entry_x), ("exit_x", exit_x), ("y_min", y_min), ("y_max", y_max)):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"MonitoringZone {name} must be an integer")
+        if entry_x >= exit_x:
+            raise ValueError("MonitoringZone entry_x must be less than exit_x")
+        if y_min > y_max:
+            raise ValueError("MonitoringZone y_min must not exceed y_max")
         self.entry_x = entry_x
         self.exit_x = exit_x
         self.y_min = y_min
@@ -117,11 +136,11 @@ class ViolationPipeline:
         self.tracks[tid] = track
         return track
 
-    def _match(self, det: Detection):
+    def _match(self, det: Detection, exclude_ids=()):
         best = None
         best_dist = 10**9
         for track in self.tracks.values():
-            if track.state != "inside" or track.last_detection is None:
+            if track.state != "inside" or track.last_detection is None or track.track_id in exclude_ids:
                 continue
             last = track.last_detection
             dx = (det.x + det.w // 2) - (last.x + last.w // 2)
@@ -137,10 +156,15 @@ class ViolationPipeline:
 
     def process_frame(self, frame_index: int, detections: list[Detection]) -> list[VehicleTrack]:
         updated = []
+        matched = set()
         for det in detections:
             if not self.zone.contains(det) and not self.zone.has_exited(det):
                 continue
-            track = self._match(det)
+            # One track serves at most one detection per frame, so two
+            # nearby detections cannot both claim the same vehicle.
+            track = self._match(det, exclude_ids=matched)
+            if track is not None:
+                matched.add(track.track_id)
             if track is None:
                 if self.zone.contains(det):
                     track = self._new_track(det, frame_index)
