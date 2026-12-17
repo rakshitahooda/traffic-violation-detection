@@ -86,6 +86,27 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len(pipe.tracks), 2)
 
+    def test_process_frame_rejects_invalid_frame_index(self):
+        pipe = ViolationPipeline()
+        det = [Detection(x=200, y=260, w=150, h=80)]
+        for bad in (True, 1.5, "3", None, -1):
+            with self.assertRaises(ValueError):
+                pipe.process_frame(bad, det)
+        # Rejected calls must not advance or poison the pipeline state.
+        pipe.process_frame(0, det)
+        self.assertEqual(len(pipe.tracks), 1)
+
+    def test_process_frame_rejects_decreasing_index_but_allows_equal(self):
+        pipe = ViolationPipeline()
+        det = [Detection(x=200, y=260, w=150, h=80)]
+        pipe.process_frame(5, det)
+        pipe.process_frame(5, det)  # equal is allowed
+        with self.assertRaises(ValueError):
+            pipe.process_frame(4, det)
+        # The rejected rewind did not move the remembered index backwards.
+        pipe.process_frame(5, det)
+        pipe.process_frame(6, det)
+
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()
         sample = pipe.sample_evidence()

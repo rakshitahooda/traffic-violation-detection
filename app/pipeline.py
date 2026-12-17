@@ -121,6 +121,7 @@ class ViolationPipeline:
         self.seatbelt_checker = seatbelt_checker or SyntheticSeatbeltChecker()
         self.tracks: dict[int, VehicleTrack] = {}
         self._next_id = 1
+        self._last_frame_index: int | None = None
         self.evidence_log: list[dict] = []
 
     def _new_track(self, det: Detection, frame_index: int) -> VehicleTrack:
@@ -155,6 +156,15 @@ class ViolationPipeline:
         return None
 
     def process_frame(self, frame_index: int, detections: list[Detection]) -> list[VehicleTrack]:
+        if isinstance(frame_index, bool) or not isinstance(frame_index, int):
+            raise ValueError("frame_index must be an integer")
+        if frame_index < 0:
+            raise ValueError("frame_index must be at least 0")
+        # Frames may repeat (equal is allowed) but never move backwards:
+        # a rewound index would corrupt entered/exited frame evidence.
+        if self._last_frame_index is not None and frame_index < self._last_frame_index:
+            raise ValueError("frame_index must not decrease within a pipeline")
+        self._last_frame_index = frame_index
         updated = []
         matched = set()
         for det in detections:
