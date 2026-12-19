@@ -91,7 +91,7 @@ py -m unittest discover -s tests -v
 python3 -m unittest discover -s tests -v
 ```
 
-Current result: 9 tests pass.
+Current result: 14 tests pass.
 
 ## Regenerate the demo video
 

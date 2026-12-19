@@ -107,6 +107,23 @@ class TestPipeline(unittest.TestCase):
         pipe.process_frame(5, det)
         pipe.process_frame(6, det)
 
+    def test_process_frame_rejects_wrong_typed_detections_without_mutating(self):
+        pipe = ViolationPipeline()
+        good = Detection(x=200, y=260, w=150, h=80)
+        for bad in (None, "cars", 7):
+            with self.assertRaisesRegex(ValueError, "iterable of Detection"):
+                pipe.process_frame(0, bad)
+        with self.assertRaisesRegex(ValueError, "only Detection values"):
+            pipe.process_frame(0, [good, "not-a-detection"])
+        # Rejected frames created no tracks and did not advance the index.
+        self.assertEqual(len(pipe.tracks), 0)
+        pipe.process_frame(0, [good])
+        self.assertEqual(len(pipe.tracks), 1)
+        # An empty frame and a one-shot iterable still work.
+        self.assertEqual(pipe.process_frame(1, []), [])
+        updated = pipe.process_frame(2, iter([good]))
+        self.assertEqual([t.track_id for t in updated], [1])
+
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()
         sample = pipe.sample_evidence()

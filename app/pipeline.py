@@ -164,6 +164,17 @@ class ViolationPipeline:
         # a rewound index would corrupt entered/exited frame evidence.
         if self._last_frame_index is not None and frame_index < self._last_frame_index:
             raise ValueError("frame_index must not decrease within a pipeline")
+        # Validate every detection before advancing the frame index or
+        # mutating any track, so a bad element cannot leave a half-run frame.
+        if detections is None or isinstance(detections, (str, bytes)):
+            raise ValueError("detections must be an iterable of Detection values")
+        try:
+            detections = list(detections)
+        except TypeError:
+            raise ValueError("detections must be an iterable of Detection values") from None
+        for det in detections:
+            if not isinstance(det, Detection):
+                raise ValueError("detections must contain only Detection values")
         self._last_frame_index = frame_index
         updated = []
         matched = set()
