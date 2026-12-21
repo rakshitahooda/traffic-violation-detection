@@ -33,6 +33,8 @@ class Detection:
                 raise ValueError(f"Detection {name} must be an integer")
         if self.w <= 0 or self.h <= 0:
             raise ValueError("Detection w and h must be positive")
+        if not isinstance(self.label, str) or not self.label.strip():
+            raise ValueError("Detection label must be a nonempty string")
         if isinstance(self.confidence, bool) or not isinstance(self.confidence, (int, float)):
             raise ValueError("Detection confidence must be a number")
         if not 0.0 <= float(self.confidence) <= 1.0:

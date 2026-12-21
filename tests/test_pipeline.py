@@ -124,6 +124,13 @@ class TestPipeline(unittest.TestCase):
         updated = pipe.process_frame(2, iter([good]))
         self.assertEqual([t.track_id for t in updated], [1])
 
+    def test_detection_rejects_blank_or_non_string_label(self):
+        for bad in ("", "   ", 7, None):
+            with self.assertRaisesRegex(ValueError, "label must be a nonempty string"):
+                Detection(x=0, y=0, w=10, h=10, label=bad)
+        det = Detection(x=0, y=0, w=10, h=10, label="truck")
+        self.assertEqual(det.label, "truck")
+
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()
         sample = pipe.sample_evidence()
