@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.pipeline import Detection, MonitoringZone, SyntheticPlateReader, ViolationPipeline, synthetic_plate
+from app.pipeline import Detection, MonitoringZone, SyntheticPlateReader, SyntheticSeatbeltChecker, ViolationPipeline, synthetic_plate
 
 
 class TestPipeline(unittest.TestCase):
@@ -44,6 +44,19 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(source, "synthetic_fallback")
         self.assertTrue(0.5 <= conf <= 0.99)
         self.assertIn("-", plate)
+
+    def test_synthetic_readers_reject_invalid_track_ids(self):
+        reader = SyntheticPlateReader()
+        checker = SyntheticSeatbeltChecker()
+        for bad in (0, -1, True, 1.5, "1", None):
+            with self.assertRaises(ValueError):
+                synthetic_plate(bad)
+            with self.assertRaises(ValueError):
+                reader.read(bad)
+            with self.assertRaises(ValueError):
+                checker.check(bad)
+        self.assertEqual(checker.check(3), ("not_worn", 0.88))
+        self.assertEqual(checker.check(1)[0], "worn")
 
     def test_no_duplicate_evidence_for_same_track(self):
         pipe = ViolationPipeline()

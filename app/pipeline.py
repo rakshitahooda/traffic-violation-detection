@@ -85,8 +85,17 @@ class MonitoringZone:
         return cx > self.exit_x
 
 
+def _validate_track_id(track_id: int) -> int:
+    if isinstance(track_id, bool) or not isinstance(track_id, int):
+        raise ValueError("track_id must be a positive integer")
+    if track_id < 1:
+        raise ValueError("track_id must be a positive integer")
+    return track_id
+
+
 def synthetic_plate(track_id: int) -> str:
     """Deterministic synthetic plate for tests and demo, labelled synthetic."""
+    track_id = _validate_track_id(track_id)
     alphabet = "ABCDEFGHJKLMNPRSTUVWXYZ"
     digest = hashlib.sha256(f"track-{track_id}".encode()).hexdigest()
     letters = "".join(alphabet[int(digest[i], 16) % len(alphabet)] for i in range(3))
@@ -109,6 +118,7 @@ class SyntheticSeatbeltChecker:
     source = "synthetic_fallback"
 
     def check(self, track_id: int) -> tuple[str, float]:
+        track_id = _validate_track_id(track_id)
         # Every third synthetic vehicle is flagged not worn for demo variety.
         status = "not_worn" if track_id % 3 == 0 else "worn"
         return status, 0.88
