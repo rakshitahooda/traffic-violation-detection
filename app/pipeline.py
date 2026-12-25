@@ -55,6 +55,35 @@ class VehicleTrack:
     last_detection: Detection | None = None
     evidence: dict = field(default_factory=dict)
 
+    def __post_init__(self):
+        _validate_track_id(self.track_id)
+        if not isinstance(self.plate, str):
+            raise ValueError("VehicleTrack plate must be a string")
+        if not isinstance(self.plate_source, str) or not self.plate_source.strip():
+            raise ValueError("VehicleTrack plate_source must be a nonempty string")
+        if self.seatbelt_status not in ("worn", "not_worn", "unknown"):
+            raise ValueError("VehicleTrack seatbelt_status must be worn, not_worn or unknown")
+        if self.state not in ("inside", "exited"):
+            raise ValueError("VehicleTrack state must be inside or exited")
+        for name in ("plate_confidence", "seatbelt_confidence"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"VehicleTrack {name} must be a number between 0 and 1")
+            if not 0.0 <= float(value) <= 1.0:
+                raise ValueError(f"VehicleTrack {name} must be a number between 0 and 1")
+        if isinstance(self.entered_frame, bool) or not isinstance(self.entered_frame, int) or self.entered_frame < 0:
+            raise ValueError("VehicleTrack entered_frame must be a nonnegative integer")
+        if self.exited_frame is not None and (
+            isinstance(self.exited_frame, bool)
+            or not isinstance(self.exited_frame, int)
+            or self.exited_frame < 0
+        ):
+            raise ValueError("VehicleTrack exited_frame must be None or a nonnegative integer")
+        if not isinstance(self.evidence, dict):
+            raise ValueError("VehicleTrack evidence must be a dict")
+        if self.last_detection is not None and not isinstance(self.last_detection, Detection):
+            raise ValueError("VehicleTrack last_detection must be a Detection or None")
+
     def to_dict(self):
         d = asdict(self)
         d.pop("last_detection", None)

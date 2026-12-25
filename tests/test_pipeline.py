@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.pipeline import Detection, MonitoringZone, SyntheticPlateReader, SyntheticSeatbeltChecker, ViolationPipeline, synthetic_plate
+from app.pipeline import Detection, MonitoringZone, VehicleTrack, SyntheticPlateReader, SyntheticSeatbeltChecker, ViolationPipeline, synthetic_plate
 
 
 class TestPipeline(unittest.TestCase):
@@ -143,6 +143,24 @@ class TestPipeline(unittest.TestCase):
                 Detection(x=0, y=0, w=10, h=10, label=bad)
         det = Detection(x=0, y=0, w=10, h=10, label="truck")
         self.assertEqual(det.label, "truck")
+
+    def test_vehicle_track_rejects_invalid_fields(self):
+        good = VehicleTrack(track_id=1, plate="ABC-123", plate_confidence=0.9,
+                            seatbelt_status="worn", entered_frame=3)
+        self.assertEqual(good.track_id, 1)
+        bad_kwargs = [
+            {"track_id": 0}, {"track_id": True}, {"track_id": 1.5}, {"track_id": "1"},
+            {"plate": 7}, {"plate_source": ""}, {"plate_source": "  "},
+            {"seatbelt_status": "maybe"}, {"state": "parked"},
+            {"plate_confidence": 1.5}, {"seatbelt_confidence": -0.1},
+            {"plate_confidence": True}, {"seatbelt_confidence": "high"},
+            {"entered_frame": -1}, {"entered_frame": 0.5},
+            {"exited_frame": -1}, {"exited_frame": "9"},
+            {"evidence": []}, {"last_detection": "car"},
+        ]
+        for kwargs in bad_kwargs:
+            with self.assertRaises(ValueError):
+                VehicleTrack(**{"track_id": 1, **kwargs})
 
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()
