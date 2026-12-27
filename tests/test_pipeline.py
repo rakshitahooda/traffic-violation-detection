@@ -162,6 +162,16 @@ class TestPipeline(unittest.TestCase):
             with self.assertRaises(ValueError):
                 VehicleTrack(**{"track_id": 1, **kwargs})
 
+    def test_vehicle_track_rejects_inconsistent_exit_state(self):
+        with self.assertRaisesRegex(ValueError, "exited_frame is required"):
+            VehicleTrack(track_id=1, state="exited", entered_frame=3)
+        with self.assertRaisesRegex(ValueError, "must not be before entered_frame"):
+            VehicleTrack(track_id=1, state="exited", entered_frame=3, exited_frame=2)
+        with self.assertRaisesRegex(ValueError, "inside tracks must not have an exited_frame"):
+            VehicleTrack(track_id=1, entered_frame=3, exited_frame=4)
+        exited = VehicleTrack(track_id=1, state="exited", entered_frame=3, exited_frame=3)
+        self.assertEqual(exited.exited_frame, 3)
+
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()
         sample = pipe.sample_evidence()

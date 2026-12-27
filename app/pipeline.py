@@ -79,6 +79,12 @@ class VehicleTrack:
             or self.exited_frame < 0
         ):
             raise ValueError("VehicleTrack exited_frame must be None or a nonnegative integer")
+        if self.state == "exited" and self.exited_frame is None:
+            raise ValueError("VehicleTrack exited_frame is required when state is exited")
+        if self.state == "exited" and self.exited_frame < self.entered_frame:
+            raise ValueError("VehicleTrack exited_frame must not be before entered_frame")
+        if self.state == "inside" and self.exited_frame is not None:
+            raise ValueError("VehicleTrack inside tracks must not have an exited_frame")
         if not isinstance(self.evidence, dict):
             raise ValueError("VehicleTrack evidence must be a dict")
         if self.last_detection is not None and not isinstance(self.last_detection, Detection):
