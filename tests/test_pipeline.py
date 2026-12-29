@@ -172,6 +172,30 @@ class TestPipeline(unittest.TestCase):
         exited = VehicleTrack(track_id=1, state="exited", entered_frame=3, exited_frame=3)
         self.assertEqual(exited.exited_frame, 3)
 
+    def test_pipeline_rejects_invalid_zone_and_readers(self):
+        with self.assertRaisesRegex(ValueError, "zone must be a MonitoringZone"):
+            ViolationPipeline(zone="zone")
+        with self.assertRaisesRegex(ValueError, "zone must be a MonitoringZone"):
+            ViolationPipeline(zone=0)
+        with self.assertRaisesRegex(ValueError, "callable read"):
+            ViolationPipeline(plate_reader=object())
+        class BadReader:
+            read = 42
+        with self.assertRaisesRegex(ValueError, "callable read"):
+            ViolationPipeline(plate_reader=BadReader())
+        with self.assertRaisesRegex(ValueError, "callable check"):
+            ViolationPipeline(seatbelt_checker=object())
+        class FakePlateReader:
+            def read(self, track_id):
+                return ("FAKE-1", 0.5, "fake")
+        class FakeSeatbeltChecker:
+            def check(self, track_id):
+                return ("worn", 0.5)
+        pipe = ViolationPipeline(plate_reader=FakePlateReader(), seatbelt_checker=FakeSeatbeltChecker())
+        self.assertEqual(pipe.plate_reader.read(1), ("FAKE-1", 0.5, "fake"))
+        self.assertEqual(pipe.seatbelt_checker.check(1), ("worn", 0.5))
+        self.assertIsInstance(pipe.zone, MonitoringZone)
+
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()
         sample = pipe.sample_evidence()

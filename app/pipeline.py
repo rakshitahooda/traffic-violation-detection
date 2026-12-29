@@ -163,9 +163,21 @@ class ViolationPipeline:
     """End to end synthetic pipeline linking plate to seatbelt at exit."""
 
     def __init__(self, zone: MonitoringZone | None = None, plate_reader=None, seatbelt_checker=None):
-        self.zone = zone or MonitoringZone()
-        self.plate_reader = plate_reader or SyntheticPlateReader()
-        self.seatbelt_checker = seatbelt_checker or SyntheticSeatbeltChecker()
+        if zone is None:
+            zone = MonitoringZone()
+        elif not isinstance(zone, MonitoringZone):
+            raise ValueError("zone must be a MonitoringZone")
+        if plate_reader is None:
+            plate_reader = SyntheticPlateReader()
+        elif not callable(getattr(plate_reader, "read", None)):
+            raise ValueError("plate_reader must provide a callable read method")
+        if seatbelt_checker is None:
+            seatbelt_checker = SyntheticSeatbeltChecker()
+        elif not callable(getattr(seatbelt_checker, "check", None)):
+            raise ValueError("seatbelt_checker must provide a callable check method")
+        self.zone = zone
+        self.plate_reader = plate_reader
+        self.seatbelt_checker = seatbelt_checker
         self.tracks: dict[int, VehicleTrack] = {}
         self._next_id = 1
         self._last_frame_index: int | None = None
