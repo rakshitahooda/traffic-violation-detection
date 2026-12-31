@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.pipeline import Detection, MonitoringZone, VehicleTrack, SyntheticPlateReader, SyntheticSeatbeltChecker, ViolationPipeline, synthetic_plate
+from app.synthetic import run_synthetic_scene
 
 
 class TestPipeline(unittest.TestCase):
@@ -195,6 +196,16 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(pipe.plate_reader.read(1), ("FAKE-1", 0.5, "fake"))
         self.assertEqual(pipe.seatbelt_checker.check(1), ("worn", 0.5))
         self.assertIsInstance(pipe.zone, MonitoringZone)
+
+    def test_run_synthetic_scene_rejects_invalid_frame_counts(self):
+        for bad in (True, 1.5, "60", -1, None):
+            with self.assertRaisesRegex(ValueError, "frames must be a nonnegative integer"):
+                run_synthetic_scene(bad)
+        empty = run_synthetic_scene(0)
+        self.assertEqual(empty.tracks, {})
+        self.assertEqual(empty.evidence_log, [])
+        short = run_synthetic_scene(2)
+        self.assertEqual(short.evidence_log, [])
 
     def test_sample_evidence_shape(self):
         pipe = ViolationPipeline()

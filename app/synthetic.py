@@ -3,6 +3,8 @@ from app.pipeline import Detection, ViolationPipeline
 
 
 def run_synthetic_scene(frames: int = 60):
+    if isinstance(frames, bool) or not isinstance(frames, int) or frames < 0:
+        raise ValueError("frames must be a nonnegative integer")
     pipe = ViolationPipeline()
     for step in range(frames):
         dets = []
