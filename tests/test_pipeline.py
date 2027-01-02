@@ -18,6 +18,11 @@ class TestPipeline(unittest.TestCase):
         self.assertTrue(zone.contains(inside))
         self.assertTrue(zone.has_exited(outside))
         self.assertFalse(zone.contains(outside))
+        for bad in (None, "car", 42, object()):
+            with self.assertRaisesRegex(ValueError, "must be a Detection"):
+                zone.contains(bad)
+            with self.assertRaisesRegex(ValueError, "must be a Detection"):
+                zone.has_exited(bad)
 
     def test_tracker_assigns_unique_ids(self):
         pipe = ViolationPipeline()

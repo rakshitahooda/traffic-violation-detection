@@ -111,11 +111,15 @@ class MonitoringZone:
         self.y_max = y_max
 
     def contains(self, det: Detection) -> bool:
+        if not isinstance(det, Detection):
+            raise ValueError("det must be a Detection")
         cx = det.x + det.w // 2
         cy = det.y + det.h // 2
         return self.entry_x <= cx <= self.exit_x and self.y_min <= cy <= self.y_max
 
     def has_exited(self, det: Detection) -> bool:
+        if not isinstance(det, Detection):
+            raise ValueError("det must be a Detection")
         cx = det.x + det.w // 2
         return cx > self.exit_x
 
